@@ -1,0 +1,625 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
+import '../models/disease_model.dart';
+import 'result_screen.dart';
+
+class HistoryScreen extends StatelessWidget {
+  const HistoryScreen({super.key});
+
+  Stream<QuerySnapshot<Map<String, dynamic>>> getHistory() {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      return const Stream.empty();
+    }
+
+    return FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.uid)
+        .collection('scan_history')
+        .orderBy('createdAt', descending: true)
+        .snapshots();
+  }
+
+  Future<void> _clearHistory(BuildContext context) async {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please login to clear history.'),
+        ),
+      );
+      return;
+    }
+
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Clear History?'),
+        content: const Text(
+          'This will permanently delete all scan history. '
+          'This action cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Clear'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true) return;
+
+    try {
+      final snapshot = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .collection('scan_history')
+          .get();
+
+      if (snapshot.docs.isEmpty) {
+        if (!context.mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('History is already empty.'),
+          ),
+        );
+        return;
+      }
+
+      final batch = FirebaseFirestore.instance.batch();
+
+      for (final document in snapshot.docs) {
+        batch.delete(document.reference);
+      }
+
+      await batch.commit();
+
+      if (!context.mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('History cleared successfully.'),
+          backgroundColor: AppTheme.successGreen,
+        ),
+      );
+    } on FirebaseException catch (e) {
+      if (!context.mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            e.code == 'permission-denied'
+                ? 'You do not have permission to clear history.'
+                : 'Unable to clear history: ${e.message ?? e.code}',
+          ),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Unable to clear history: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppTheme.bgLight,
+      appBar: AppBar(
+        title: const Text('Scan History'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_rounded, color: Colors.white),
+          onPressed: () => Navigator.pop(context),
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Clear History',
+            icon: const Icon(Icons.delete_sweep_rounded, color: Colors.white),
+            onPressed: () => _clearHistory(context),
+          )
+        ],
+      ),
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: getHistory(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(
+                      Icons.error_outline_rounded,
+                      size: 52,
+                      color: Colors.red,
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Unable to load scan history',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.deepBrown,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      snapshot.error.toString(),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+
+
+
+          if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+            return const _EmptyState();
+          }
+
+          final docs = snapshot.data!.docs;
+
+          return Column(
+            children: [
+              _StatsBanner(history: docs),
+              Expanded(
+                child: ListView.builder(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: docs.length,
+                  itemBuilder: (context, index) {
+                    final data = docs[index].data();
+
+                    return _HistoryCard(
+                      data: data,
+                      onTap: () {
+                        final name = (
+                          data['name'] ??
+                          data['diseaseName'] ??
+                          'Unknown Disease'
+                        ).toString();
+
+                        final generatedId = name
+                            .toLowerCase()
+                            .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+                            .replaceAll(RegExp(r'^_|_$'), '');
+
+                        final confidence = data['confidence'] is num
+                            ? (data['confidence'] as num).toDouble()
+                            : double.tryParse(
+                                  data['confidence']?.toString() ?? '',
+                                ) ??
+                                0.0;
+
+                        final colorHex = data['colorHex'] is num
+                            ? (data['colorHex'] as num).toInt()
+                            : 0xFF2D6A4F;
+
+                        final isHealthy = data['isHealthy'] == true ||
+                            name.toLowerCase() == 'healthy';
+
+                        final imagePath = data['imagePath']?.toString();
+
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => ResultScreen(
+                              disease: DiseaseInfo(
+                                id: (data['id'] ?? generatedId).toString(),
+                                name: name,
+                                scientificName:
+                                    (data['scientificName'] ?? '').toString(),
+                                severity:
+                                    (data['severity'] ?? 'Unknown').toString(),
+                                description: (
+                                  data['description'] ??
+                                  'No description available.'
+                                ).toString(),
+                                symptoms: _toStringList(data['symptoms']),
+                                causes: _toStringList(data['causes']),
+                                suggestions: _toStringList(
+                                  data['suggestions'],
+                                ),
+                                colorHex: colorHex,
+                                isHealthy: isHealthy,
+                                prevention:
+                                    (data['prevention'] ?? '').toString(),
+                                treatment:
+                                    (data['treatment'] ?? '').toString(),
+                              ),
+                              confidence: confidence,
+                              imagePath: imagePath?.isEmpty == true
+                                  ? null
+                                  : imagePath,
+                            ),
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+List<String> _toStringList(dynamic value) {
+  if (value is! List) {
+    return [];
+  }
+
+  return value
+      .map((item) => item.toString().trim())
+      .where((item) => item.isNotEmpty)
+      .toList();
+}
+
+// ── Stats Banner ───────────────────────────────────────────────────────────────
+class _StatsBanner extends StatelessWidget {
+  final List<QueryDocumentSnapshot<Map<String, dynamic>>> history;
+  const _StatsBanner({required this.history});
+
+  @override
+  Widget build(BuildContext context) {
+    final healthyCount = history.where((h) {
+      final data = h.data();
+
+      final isHealthy = data['isHealthy'] == true;
+
+      final name =
+          (data['name'] ?? data['diseaseName'] ?? '').toString().toLowerCase();
+
+      final severity = (data['severity'] ?? '').toString().toLowerCase();
+
+      return isHealthy ||
+          name == 'healthy' ||
+          severity == 'none' ||
+          severity == 'green' ||
+          severity == 'healthy';
+    }).length;
+
+    final diseaseCount = history.length - healthyCount;
+
+    final avgConf = history.isEmpty
+      ? 0.0
+      : history.fold<double>(
+            0.0,
+            (sum, document) {
+              final value = document.data()['confidence'];
+
+              final confidence = value is num
+                  ? value.toDouble()
+                  : double.tryParse(
+                        value?.toString() ?? '',
+                      ) ??
+                      0.0;
+
+              return sum + confidence;
+            },
+          ) /
+          history.length;
+
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      child: Row(
+        children: [
+          _StatCell(label: 'Total Scans', value: '${history.length}'),
+          const _Divider(),
+          _StatCell(
+              label: 'Diseases Found',
+              value: '$diseaseCount',
+              valueColor: AppTheme.errorRed),
+          const _Divider(),
+          _StatCell(
+              label: 'Healthy',
+              value: '$healthyCount',
+              valueColor: AppTheme.successGreen),
+          const _Divider(),
+          _StatCell(
+              label: 'Avg Confidence', value: '${avgConf.toStringAsFixed(0)}%'),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatCell extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color? valueColor;
+
+  const _StatCell({required this.label, required this.value, this.valueColor});
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Column(
+        children: [
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w900,
+              color: valueColor ?? AppTheme.primaryGreen,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 10,
+              color: Colors.grey.shade500,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Divider extends StatelessWidget {
+  const _Divider();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 1,
+      height: 36,
+      color: Colors.grey.shade200,
+    );
+  }
+}
+
+// ── History Card ───────────────────────────────────────────────────────────────
+class _HistoryCard extends StatelessWidget {
+  final Map<String, dynamic> data;
+  final VoidCallback onTap;
+
+  const _HistoryCard({required this.data, required this.onTap});
+
+  Color _severityColor(String severity) {
+    switch (severity.toLowerCase()) {
+      case 'high':
+      case 'red':
+        return AppTheme.errorRed;
+
+      case 'medium':
+      case 'yellow':
+        return AppTheme.warningOrange;
+
+      case 'low':
+        return AppTheme.accentAmber;
+
+      case 'none':
+      case 'green':
+      case 'healthy':
+        return AppTheme.successGreen;
+
+      default:
+        return Colors.grey;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final name = (data['name'] ?? data['diseaseName'] ?? 'Unknown').toString();
+
+    final description =
+        (data['description'] ?? 'No description available.').toString();
+
+    final severity = (data['severity'] ?? 'Unknown').toString();
+
+    final confidenceValue = data['confidence'];
+
+    final confidence = confidenceValue is num
+        ? confidenceValue.toDouble()
+        : double.tryParse(
+              confidenceValue?.toString() ?? '',
+            ) ??
+            0.0;
+
+    final colorValue = data['colorHex'];
+
+    final colorHex = colorValue is num
+        ? colorValue.toInt()
+        : 0xFF2D6A4F;
+
+    final createdAt = data['createdAt'];
+
+    String dateText = 'Just now';
+
+    if (createdAt is Timestamp) {
+      final date = createdAt.toDate();
+
+      dateText =
+          '${date.year}-${date.month.toString().padLeft(2, '0')}-'
+          '${date.day.toString().padLeft(2, '0')} '
+          '${date.hour.toString().padLeft(2, '0')}:'
+          '${date.minute.toString().padLeft(2, '0')}';
+    }
+
+    final severityColor = _severityColor(severity);
+
+    final isHealthy = data['isHealthy'] == true ||
+        name.toLowerCase() == 'healthy' ||
+        severity.toLowerCase() == 'green' ||
+        severity.toLowerCase() == 'none';
+
+    final severityLabel =
+        isHealthy ? 'Healthy' : '$severity Risk';
+
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.05),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            // Info
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.deepBrown,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    description,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Colors.grey.shade500,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Icon(Icons.access_time_rounded,
+                          size: 11, color: Colors.grey.shade400),
+                      const SizedBox(width: 4),
+                      Text(
+                        dateText,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Colors.grey.shade400,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+
+            // Right side - confidence + severity
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: severityColor.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    severityLabel,
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      color: severityColor,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '${confidence.toStringAsFixed(0)}%',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w900,
+                    color: Color(colorHex),
+                  ),
+                ),
+                Text(
+                  'confidence',
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: Colors.grey.shade400,
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(width: 4),
+            Icon(Icons.chevron_right_rounded,
+                color: Colors.grey.shade300, size: 20),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Empty State ────────────────────────────────────────────────────────────────
+class _EmptyState extends StatelessWidget {
+  const _EmptyState();
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Text('📋', style: TextStyle(fontSize: 64)),
+          const SizedBox(height: 16),
+          const Text(
+            'No Scans Yet',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              color: AppTheme.deepBrown,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Your scan history will appear here\nafter your first leaf scan.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 14, color: Colors.grey.shade500),
+          ),
+        ],
+      ),
+    );
+  }
+}
