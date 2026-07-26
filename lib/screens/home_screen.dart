@@ -6,6 +6,7 @@ import 'info_screen.dart';
 import 'profile_screen.dart';
 import 'saved_reports_screen.dart';
 import 'scan_screen.dart';
+import 'chat_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -345,6 +346,19 @@ class _QuickActionsGrid extends StatelessWidget {
             context,
             MaterialPageRoute(
               builder: (_) => const SavedReportsScreen(),
+            ),
+          );
+        },
+      ),
+      _ActionItem(
+        icon: Icons.smart_toy_rounded,
+        label: 'Maize\nAssistant',
+        color: AppTheme.primaryGreen,
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => const ChatScreen(),
             ),
           );
         },

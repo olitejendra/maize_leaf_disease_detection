@@ -186,7 +186,7 @@ class _EditProfileScreenState
                 ),
                 const SizedBox(height: 12),
                 const Text(
-                  'Profile Information',
+                  'Change Photo',
                   style: TextStyle(
                     color: green,
                     fontWeight: FontWeight.w800,

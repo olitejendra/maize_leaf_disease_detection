@@ -58,14 +58,49 @@ class PredictionResult {
   }
 
   static List<String> _parseStringList(dynamic value) {
-    if (value is! List) {
+    if (value == null) {
       return [];
     }
 
-    return value
-        .map((item) => item.toString().trim())
-        .where((item) => item.isNotEmpty)
-        .toList();
+    // When API returns a proper JSON list.
+    if (value is List) {
+      return value
+          .map((item) => item.toString().trim())
+          .where((item) => item.isNotEmpty)
+          .toList();
+    }
+
+    // When API returns one long string.
+    if (value is String) {
+      final cleanedValue = value.trim();
+
+      if (cleanedValue.isEmpty) {
+        return [];
+      }
+
+      // Split using newline, semicolon or bullet characters.
+      final separatedItems = cleanedValue
+          .split(RegExp(r'\n|;|•'))
+          .map((item) => item.trim())
+          .where((item) => item.isNotEmpty)
+          .toList();
+
+      if (separatedItems.isNotEmpty) {
+        return separatedItems;
+      }
+
+      return [cleanedValue];
+    }
+
+    // When API returns an object/map.
+    if (value is Map) {
+      return value.values
+          .map((item) => item.toString().trim())
+          .where((item) => item.isNotEmpty)
+          .toList();
+    }
+
+    return [];
   }
 }
 

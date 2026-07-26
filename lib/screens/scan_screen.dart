@@ -119,6 +119,36 @@ class _ScanScreenState extends State<ScanScreen>
     }
   }
 
+  String _normalizeDiseaseId(String diseaseName) {
+    final normalized = diseaseName
+        .toLowerCase()
+        .replaceAll('corn_(maize)___', '')
+        .replaceAll('corn (maize)', '')
+        .replaceAll('corn maize', '')
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+        .replaceAll(RegExp(r'^_+|_+$'), '');
+
+    if (normalized.contains('common_rust')) {
+      return 'common_rust';
+    }
+
+    if (normalized.contains('northern_leaf_blight') ||
+        normalized.contains('northern_blight')) {
+      return 'northern_blight';
+    }
+
+    if (normalized.contains('gray_leaf_spot') ||
+        normalized.contains('grey_leaf_spot')) {
+      return 'gray_leaf_spot';
+    }
+
+    if (normalized.contains('healthy')) {
+      return 'healthy';
+    }
+
+    return normalized;
+  }
+
   Future<void> _startAnalysis() async {
   // Prevent multiple API calls from repeated taps.
     if (_isAnalyzing) return;
@@ -185,35 +215,116 @@ class _ScanScreenState extends State<ScanScreen>
 
       if (!mounted) return;
 
+      // final treatmentSuggestions = result.treatment
+      //     .split(RegExp(r'[.!?]'))
+      //     .map((item) => item.trim())
+      //     .where((item) => item.isNotEmpty)
+      //     .toList();
+
+      // final disease = DiseaseInfo(
+      //   id: result.disease
+      //       .toLowerCase()
+      //       .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+      //       .replaceAll(RegExp(r'^_|_$'), ''),
+      //   name: result.disease,
+      //   scientificName: '',
+      //   severity: result.severity,
+      //   description: result.description,
+
+      //   // These now come from the updated ApiService.
+      //   symptoms: result.symptoms,
+      //   causes: result.causes,
+
+      //   suggestions: treatmentSuggestions,
+      //   colorHex: _getDiseaseColor(
+      //     isHealthy: result.isHealthy,
+      //     severity: result.severity,
+      //   ),
+      //   isHealthy: result.isHealthy,
+      //   prevention: result.prevention,
+      //   treatment: result.treatment,
+      // );
+
+
+      final diseaseId = _normalizeDiseaseId(result.disease);
+
+      // Search for matching information in the local DiseaseDatabase.
+      DiseaseInfo? localDisease;
+
+      for (final item in DiseaseDatabase.diseases) {
+        final localId = _normalizeDiseaseId(item.id);
+        final localName = _normalizeDiseaseId(item.name);
+
+        if (localId == diseaseId || localName == diseaseId) {
+          localDisease = item;
+          break;
+        }
+      }
+
+      // Convert the backend treatment string into a list.
       final treatmentSuggestions = result.treatment
           .split(RegExp(r'[.!?]'))
           .map((item) => item.trim())
           .where((item) => item.isNotEmpty)
           .toList();
 
+      debugPrint('Predicted disease: ${result.disease}');
+      debugPrint('Normalized disease ID: $diseaseId');
+      debugPrint('API symptoms: ${result.symptoms}');
+      debugPrint('Local disease found: ${localDisease?.name}');
+      debugPrint('Local symptoms: ${localDisease?.symptoms}');
+
       final disease = DiseaseInfo(
-        id: result.disease
-            .toLowerCase()
-            .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
-            .replaceAll(RegExp(r'^_|_$'), ''),
+        id: diseaseId,
         name: result.disease,
-        scientificName: '',
-        severity: result.severity,
-        description: result.description,
 
-        // These now come from the updated ApiService.
-        symptoms: result.symptoms,
-        causes: result.causes,
+        // Use local scientific name because the API does not provide it.
+        scientificName: localDisease?.scientificName ?? '',
 
-        suggestions: treatmentSuggestions,
-        colorHex: _getDiseaseColor(
-          isHealthy: result.isHealthy,
-          severity: result.severity,
-        ),
-        isHealthy: result.isHealthy,
-        prevention: result.prevention,
-        treatment: result.treatment,
+        // Use API severity first, then local severity.
+        severity: result.severity.isNotEmpty &&
+                result.severity.toLowerCase() != 'unknown'
+            ? result.severity
+            : localDisease?.severity ?? 'Unknown',
+
+        // Use API description first, then local description.
+        description: result.description.isNotEmpty
+            ? result.description
+            : localDisease?.description ?? '',
+
+        // Important local fallback:
+        // If API symptoms are empty, use local symptoms.
+        symptoms: result.symptoms.isNotEmpty
+            ? result.symptoms
+            : localDisease?.symptoms ?? <String>[],
+
+        // If API causes are empty, use local causes.
+        causes: result.causes.isNotEmpty
+            ? result.causes
+            : localDisease?.causes ?? <String>[],
+
+        // If API treatment produces no suggestions, use local suggestions.
+        suggestions: treatmentSuggestions.isNotEmpty
+            ? treatmentSuggestions
+            : localDisease?.suggestions ?? <String>[],
+
+        colorHex: localDisease?.colorHex ??
+            _getDiseaseColor(
+              isHealthy: result.isHealthy,
+              severity: result.severity,
+            ),
+
+        isHealthy: result.isHealthy || diseaseId == 'healthy',
+
+        prevention: result.prevention.isNotEmpty
+            ? result.prevention
+            : localDisease?.prevention ?? '',
+
+        treatment: result.treatment.isNotEmpty
+            ? result.treatment
+            : localDisease?.treatment ?? '',
       );
+
 
       setState(() {
         _analyzeStep = _analyzeSteps.length - 1;
