@@ -43,6 +43,14 @@ class AuthService {
     );
   }
 
+  static Future<void> resetPassword({
+  required String email,
+  }) async {
+    await _auth.sendPasswordResetEmail(
+      email: email.trim(),
+    );
+  }
+  
   static Future<void> logout() async {
     await _auth.signOut();
   }

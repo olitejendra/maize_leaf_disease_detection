@@ -1,7 +1,38 @@
-import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
+// import 'dart:async';
+// import 'dart:convert';
+// import 'dart:io';
 
+// import 'package:http/http.dart' as http;
+
+// import '../models/disease_model.dart';
+
+// class ChatService {
+//   static const String _baseUrl =
+//       'https://maize-leaf-disease-backend.onrender.com';
+
+//   Future<String> sendMessage({
+//     required String message,
+//     Map<String, dynamic>? diseaseContext,
+//   }) async {
+//     final response = await http.post(
+//       Uri.parse('$_baseUrl/chat'),
+//       headers: {'Content-Type': 'application/json'},
+//       body: jsonEncode({'message': message, 'context': diseaseContext}),
+//     );
+
+//     if (response.statusCode != 200) {
+//       throw Exception('Failed to send message: ${response.statusCode}');
+//     }
+
+//     final decodedResponse = jsonDecode(response.body);
+//     if (decodedResponse is! Map<String, dynamic>) {
+//       throw Exception('Invalid response from server.');
+//     }
+
+//     return (decodedResponse['response'] ?? '').toString();
+//   }
+// }
+import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 class ChatService {
@@ -10,77 +41,29 @@ class ChatService {
 
   static Future<String> sendMessage({
     required String message,
+    Map<String, dynamic>? diseaseContext,
   }) async {
-    final cleanMessage = message.trim();
-
-    if (cleanMessage.isEmpty) {
-      throw Exception('Please enter a message.');
-    }
-
     try {
-      final response = await http
-          .post(
-            Uri.parse('$_baseUrl/chat'),
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: jsonEncode({
-              'message': cleanMessage,
-            }),
-          )
-          .timeout(
-            const Duration(seconds: 90),
-          );
+      final response = await http.post(
+        Uri.parse('$_baseUrl/chat'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'message': message.trim(),
+          'context': diseaseContext,
+        }),
+      );
 
-      if (response.body.trim().isEmpty) {
-        throw Exception(
-          'The chatbot returned an empty response.',
-        );
+      if (response.statusCode != 200) {
+        throw Exception();
       }
 
-      final decodedResponse = jsonDecode(response.body);
+      final data = jsonDecode(response.body);
 
-      if (decodedResponse is! Map) {
-        throw const FormatException(
-          'Invalid chatbot response.',
-        );
-      }
-
-      final data = Map<String, dynamic>.from(
-        decodedResponse,
-      );
-
-      if (response.statusCode == 200 &&
-          data['success'] == true) {
-        return (
-          data['response'] ??
-          'The chatbot did not return an answer.'
-        ).toString();
-      }
-
-      final errorMessage = (
-        data['message'] ??
-        data['error'] ??
-        'Unable to get a chatbot response.'
-      ).toString();
-
-      throw Exception(errorMessage);
-    } on TimeoutException {
+      return data['response']?.toString() ??
+          'No response received.';
+    } catch (_) {
       throw Exception(
-        'The chatbot server is taking too long to respond. '
-        'Please try again.',
-      );
-    } on SocketException {
-      throw Exception(
-        'No internet connection. Please check your network.',
-      );
-    } on FormatException {
-      throw Exception(
-        'The chatbot returned an invalid response.',
-      );
-    } on http.ClientException {
-      throw Exception(
-        'Unable to connect to the chatbot server.',
+        'Unable to get chatbot response. Please try again.',
       );
     }
   }

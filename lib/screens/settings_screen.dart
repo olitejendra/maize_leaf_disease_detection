@@ -1,5 +1,6 @@
-import 'package:firebase_auth/firebase_auth.dart';
+// import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:maize_leaf_disease_detection/screens/change_password_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/auth_service.dart';
@@ -23,7 +24,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   bool _notificationsEnabled = true;
   bool _isLoggingOut = false;
-  bool _isSendingPasswordReset = false;
+  // bool _isSendingPasswordReset = false;
 
   @override
   void initState() {
@@ -67,103 +68,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Future<void> _sendPasswordResetEmail() async {
-    if (_isSendingPasswordReset) return;
-
-    final user = FirebaseAuth.instance.currentUser;
-    final email = user?.email;
-
-    if (email == null || email.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'No email address is available for this account.',
-          ),
-          backgroundColor: Colors.red,
-        ),
-      );
-      return;
-    }
-
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Change Password'),
-        content: Text(
-          'A password-reset link will be sent to:\n\n$email',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Send Email'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirm != true) return;
-
-    setState(() {
-      _isSendingPasswordReset = true;
-    });
-
-    try {
-      await FirebaseAuth.instance.sendPasswordResetEmail(
-        email: email,
-      );
-
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Password-reset email sent to $email.',
-          ),
-          backgroundColor: green,
-        ),
-      );
-    } on FirebaseAuthException catch (e) {
-      if (!mounted) return;
-
-      String message =
-          e.message ?? 'Unable to send password-reset email.';
-
-      if (e.code == 'too-many-requests') {
-        message =
-            'Too many requests. Please wait before trying again.';
-      }
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(message),
-          backgroundColor: Colors.red,
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Unable to send password-reset email: '
-            '${e.toString().replaceFirst('Exception: ', '')}',
-          ),
-          backgroundColor: Colors.red,
-        ),
-      );
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isSendingPasswordReset = false;
-        });
-      }
-    }
-  }
-
+  
   void _showLanguageInformation() {
     showDialog<void>(
       context: context,
@@ -357,26 +262,46 @@ class _SettingsScreenState extends State<SettingsScreen> {
               title: 'Account',
             ),
             const SizedBox(height: 10),
+            // _SettingTile(
+            //   icon: Icons.lock_rounded,
+            //   title: 'Change Password',
+            //   subtitle: 'Receive a password-reset email',
+            //   onTap: _isSendingPasswordReset
+            //       ? null
+            //       : _sendPasswordResetEmail,
+            //   trailing: _isSendingPasswordReset
+            //       ? const SizedBox(
+            //           width: 20,
+            //           height: 20,
+            //           child: CircularProgressIndicator(
+            //             strokeWidth: 2,
+            //           ),
+            //         )
+            //       : const Icon(
+            //           Icons.arrow_forward_ios_rounded,
+            //           size: 16,
+            //         ),
+            // ),
+
             _SettingTile(
-              icon: Icons.lock_rounded,
-              title: 'Change Password',
-              subtitle: 'Receive a password-reset email',
-              onTap: _isSendingPasswordReset
-                  ? null
-                  : _sendPasswordResetEmail,
-              trailing: _isSendingPasswordReset
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                      ),
-                    )
-                  : const Icon(
-                      Icons.arrow_forward_ios_rounded,
-                      size: 16,
-                    ),
+              icon: Icons.lock,
+              title: "Change Password",
+              trailing: const Icon(
+                Icons.arrow_forward_ios_rounded,
+                size: 16,
+              ),
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        const ChangePasswordScreen(),
+                  ),
+                );
+              },
             ),
+
+
             const SizedBox(height: 12),
             const _SettingsSectionTitle(
               title: 'Legal & Information',

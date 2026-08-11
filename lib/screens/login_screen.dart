@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:maize_leaf_disease_detection/screens/forgot_password_screen.dart';
 import 'verify_email_screen.dart';
 import '../theme/app_theme.dart';
 import '../services/auth_service.dart';
@@ -123,7 +124,7 @@ class _LoginScreenState extends State<LoginScreen>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Welcome back 👋',
+                          'Welcome back',
                           style: GoogleFonts.nunito(
                             fontSize: 24,
                             fontWeight: FontWeight.w800,
@@ -190,6 +191,41 @@ class _LoginScreenState extends State<LoginScreen>
                                   return null;
                                 },
                               ),
+
+                              const SizedBox(height: 6),
+                              
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: TextButton(
+                                  onPressed: _isLoading
+                                      ? null
+                                      : () {
+                                          Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (_) =>
+                                                  const ForgotPasswordScreen(),
+                                            ),
+                                          );
+                                        },
+                                  style: TextButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                      vertical: 6,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    'Forgot Password?',
+                                    style: GoogleFonts.nunito(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppTheme.primaryGreen,
+                                    ),
+                                  ),
+                                ),
+                              ),
+
+
 
                               // Error message
                               if (_errorMessage != null) ...[
@@ -324,20 +360,20 @@ class _TopHero extends StatelessWidget {
       ),
       child: Column(
         children: [
-          Container(
-            width: 80,
-            height: 80,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.3), width: 1.5),
-            ),
-            child: const Center(
-              child: Text('🌽', style: TextStyle(fontSize: 42)),
-            ),
-          ),
-          const SizedBox(height: 14),
+          // Container(
+          //   width: 80,
+          //   height: 80,
+          //   decoration: BoxDecoration(
+          //     color: Colors.white.withValues(alpha: 0.15),
+          //     borderRadius: BorderRadius.circular(22),
+          //     border: Border.all(
+          //         color: Colors.white.withValues(alpha: 0.3), width: 1.5),
+          //   ),
+          //   child: const Center(
+          //     child: Text('🌽', style: TextStyle(fontSize: 42)),
+          //   ),
+          // ),
+          // const SizedBox(height: 14),
           Text(
             'MaizeScan',
             style: GoogleFonts.nunito(

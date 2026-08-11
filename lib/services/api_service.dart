@@ -158,42 +158,118 @@ class ApiService {
       debugPrint('API status code: ${response.statusCode}');
       debugPrint('API response: ${response.body}');
 
+      debugPrint(
+        'API content type: ${response.headers['content-type']}',
+      );
+      debugPrint(
+        'Selected image path: ${imageFile.path}',
+      );
+      debugPrint(
+        'Selected image size: ${await imageFile.length()} bytes',
+      );
+
       final responseJson = _decodeResponse(response.body);
 
-      if (response.statusCode == 200) {
-        if (responseJson.isEmpty) {
+      // Some APIs wrap their response inside "data" or "error".
+      final nestedError = responseJson['error'] is Map
+          ? Map<String, dynamic>.from(responseJson['error'] as Map)
+          : <String, dynamic>{};
+
+      final nestedData = responseJson['data'] is Map
+          ? Map<String, dynamic>.from(responseJson['data'] as Map)
+          : <String, dynamic>{};
+
+      final message = (
+        responseJson['message'] ??
+        nestedError['message'] ??
+        nestedData['message'] ??
+        responseJson['detail'] ??
+        'The server could not process the image.'
+      ).toString().trim();
+
+      final errorType = (
+        responseJson['error_type'] ??
+        nestedError['error_type'] ??
+        nestedData['error_type'] ??
+        responseJson['type'] ??
+        ''
+      ).toString().trim().toUpperCase();
+
+      final successValue = responseJson['success'];
+
+      final lowerMessage = message.toLowerCase();
+
+      final isInvalidLeaf =
+          errorType == 'INVALID_LEAF_TYPE' ||
+          errorType == 'INVALID_LEAF' ||
+          errorType == 'NON_MAIZE_LEAF' ||
+          lowerMessage.contains('not a maize leaf') ||
+          lowerMessage.contains('not maize leaf') ||
+          lowerMessage.contains('non-maize') ||
+          lowerMessage.contains('invalid leaf type') ||
+          lowerMessage.contains('invalid leaf');
+
+      if (isInvalidLeaf) {
+        throw InvalidLeafException(
+          message.isEmpty
+              ? 'The selected image is not a maize leaf.'
+              : message,
+        );
+      }
+
+      // Do not accept an explicit unsuccessful response.
+      if (successValue == false) {
+        throw Exception(
+          message.isEmpty
+              ? 'The server could not process the image.'
+              : message,
+        );
+      }
+
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300) {
+        final predictionJson = nestedData.isNotEmpty
+            ? nestedData
+            : responseJson;
+
+        if (predictionJson.isEmpty) {
           throw const FormatException(
             'The server returned an empty response.',
           );
         }
 
-        return PredictionResult.fromJson(responseJson);
-      }
+        // Prevent an error response from becoming an "Unknown" prediction.
+        if (!predictionJson.containsKey('disease')) {
+          throw const FormatException(
+            'The server response does not contain a disease prediction.',
+          );
+        }
 
-      final message = (
-        responseJson['message'] ??
-        responseJson['error'] ??
-        'The server could not process the image.'
-      ).toString();
-
-      final errorType =
-          (responseJson['error_type'] ?? '').toString();
-
-      if (response.statusCode == 400 &&
-          errorType == 'INVALID_LEAF_TYPE') {
-        throw InvalidLeafException(message);
+        return PredictionResult.fromJson(predictionJson);
       }
 
       if (response.statusCode == 413) {
         throw Exception(
-          responseJson['message'] ??
-              'The selected image is too large.',
+          message.isEmpty
+              ? 'The selected image is too large.'
+              : message,
         );
       }
 
       throw Exception(
         '$message (Status code: ${response.statusCode})',
       );
+
+      // if (response.statusCode == 413) {
+      //   throw Exception(
+      //     responseJson['message'] ??
+      //         'The selected image is too large.',
+      //   );
+      // }
+
+      // throw Exception(
+      //   '$message (Status code: ${response.statusCode})',
+      // );
     } on InvalidLeafException {
       rethrow;
     } on TimeoutException {

@@ -6,7 +6,10 @@ import 'info_screen.dart';
 import 'profile_screen.dart';
 import 'saved_reports_screen.dart';
 import 'scan_screen.dart';
-import 'chat_screen.dart';
+import '../widgets/chatbot_floating_button.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -66,75 +69,82 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.bgLight,
-      body: CustomScrollView(
-        slivers: [
-          // ── Hero App Bar ──────────────────────────────────────────
-          SliverAppBar(
-            expandedHeight: 260,
-            pinned: true,
-            backgroundColor: AppTheme.primaryGreen,
-            flexibleSpace: FlexibleSpaceBar(
-              background: _HeroBanner(
-                fadeAnim: _heroFade,
-                slideAnim: _heroSlide,
-              ),
-              collapseMode: CollapseMode.parallax,
-            ),
-            title: const Text('MaizeScan'),
-            actions: [
-              IconButton(
-                tooltip: 'Profile',
-                icon: const Icon(
-                  Icons.account_circle_rounded,
-                  color: Colors.white,
-                  size: 28,
+      body: Stack(
+        children: [
+          CustomScrollView(
+            slivers: [
+              // ── Hero App Bar ──────────────────────────────────────────
+              SliverAppBar(
+                expandedHeight: 260,
+                pinned: true,
+                backgroundColor: AppTheme.primaryGreen,
+                flexibleSpace: FlexibleSpaceBar(
+                  background: _HeroBanner(
+                    fadeAnim: _heroFade,
+                    slideAnim: _heroSlide,
+                  ),
+                  collapseMode: CollapseMode.parallax,
                 ),
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const ProfileScreen(),
+                title: const Text('MaizeScan'),
+                actions: [
+                  IconButton(
+                    tooltip: 'Profile',
+                    icon: const Icon(
+                      Icons.account_circle_rounded,
+                      color: Colors.white,
+                      size: 28,
                     ),
-                  );
-                },
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const ProfileScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                  IconButton(
+                    tooltip: 'About Diseases',
+                    icon: const Icon(Icons.info_outline, color: Colors.white),
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const InfoScreen()),
+                    ),
+                  ),
+                ],
               ),
-              IconButton(
-                tooltip: 'About Diseases',
-                icon: const Icon(Icons.info_outline, color: Colors.white),
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const InfoScreen()),
+
+              // ── Body Content ──────────────────────────────────────────
+              SliverToBoxAdapter(
+                child: FadeTransition(
+                  opacity: _cardsFade,
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const _ScanStatisticsCard(),
+                        const SizedBox(height: 28),
+                        const _SectionLabel('Quick Actions'),
+                        // const SizedBox(height: 12),
+                        const _QuickActionsGrid(),
+                        const SizedBox(height: 28),
+                        const _SectionLabel('Disease Guide'),
+                        // const SizedBox(height: 12),
+                        _DiseaseGuideGrid(),
+                        const SizedBox(height: 28),
+                        const _SectionLabel('Tips & Alerts'),
+                        const SizedBox(height: 12),
+                        const _TipsBanner(),
+                        const SizedBox(height: 100),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ],
           ),
-
-          // ── Body Content ──────────────────────────────────────────
-          SliverToBoxAdapter(
-            child: FadeTransition(
-              opacity: _cardsFade,
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const _SectionLabel('Quick Actions'),
-                    const SizedBox(height: 12),
-                   const  _QuickActionsGrid(),
-                    const SizedBox(height: 28),
-                    const _SectionLabel('Disease Guide'),
-                    const SizedBox(height: 12),
-                    _DiseaseGuideGrid(),
-                    const SizedBox(height: 28),
-                    const _SectionLabel('Tips & Alerts'),
-                    const SizedBox(height: 12),
-                    const _TipsBanner(),
-                    const SizedBox(height: 100),
-                  ],
-                ),
-              ),
-            ),
-          ),
+          const ChatbotFloatingButton(bottom: 92),
         ],
       ),
 
@@ -257,6 +267,211 @@ class _HeroBanner extends StatelessWidget {
   }
 }
 
+class _ScanStatisticsCard extends StatelessWidget {
+  const _ScanStatisticsCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      return const SizedBox.shrink();
+    }
+
+    return StreamBuilder<
+        QuerySnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .collection('scan_history')
+          .snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return const SizedBox.shrink();
+        }
+
+        if (snapshot.connectionState ==
+            ConnectionState.waiting) {
+          return Container(
+            height: 105,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            alignment: Alignment.center,
+            child: const CircularProgressIndicator(
+              color: AppTheme.primaryGreen,
+            ),
+          );
+        }
+
+        final docs = snapshot.data?.docs ?? [];
+
+        final totalScans = docs.length;
+
+        final Set<String> detectedDiseases = {};
+
+        double totalConfidence = 0;
+        int confidenceCount = 0;
+
+        for (final document in docs) {
+          final data = document.data();
+
+          final diseaseName = (
+            data['name'] ??
+            data['diseaseName'] ??
+            ''
+          )
+              .toString()
+              .trim();
+
+          if (diseaseName.isNotEmpty &&
+              diseaseName.toLowerCase() !=
+                  'healthy' &&
+              diseaseName.toLowerCase() !=
+                  'healthy leaf' &&
+              diseaseName.toLowerCase() !=
+                  'unknown disease') {
+            detectedDiseases.add(
+              diseaseName.toLowerCase(),
+            );
+          }
+
+          final rawConfidence =
+              data['confidence'];
+
+          double? confidence;
+
+          if (rawConfidence is num) {
+            confidence =
+                rawConfidence.toDouble();
+          } else {
+            confidence = double.tryParse(
+              rawConfidence?.toString() ?? '',
+            );
+          }
+
+          if (confidence != null) {
+            totalConfidence += confidence;
+            confidenceCount++;
+          }
+        }
+
+        final averageConfidence =
+            confidenceCount == 0
+                ? 0.0
+                : totalConfidence /
+                    confidenceCount;
+
+        return Container(
+          padding: const EdgeInsets.symmetric(
+            vertical: 18,
+            horizontal: 12,
+          ),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                AppTheme.primaryGreen,
+                AppTheme.primaryGreen
+                    .withValues(alpha: 0.88),
+              ],
+            ),
+            borderRadius: BorderRadius.circular(22),
+            boxShadow: [
+              BoxShadow(
+                color: AppTheme.primaryGreen
+                    .withValues(alpha: 0.18),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: _StatisticItem(
+                  value: '$totalScans',
+                  label: 'Total\nScans',
+                ),
+              ),
+
+              _verticalDivider(),
+
+              Expanded(
+                child: _StatisticItem(
+                  value:
+                      '${detectedDiseases.length}',
+                  label: 'Diseases\nDetected',
+                ),
+              ),
+
+              _verticalDivider(),
+
+              Expanded(
+                child: _StatisticItem(
+                  value:
+                      '${averageConfidence.toStringAsFixed(1)}%',
+                  label: 'Average\nConfidence',
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _verticalDivider() {
+    return Container(
+      height: 48,
+      width: 1,
+      color: Colors.white.withValues(
+        alpha: 0.25,
+      ),
+    );
+  }
+}
+
+class _StatisticItem extends StatelessWidget {
+  final String value;
+  final String label;
+
+  const _StatisticItem({
+    required this.value,
+    required this.label,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Text(
+          value,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 22,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        const SizedBox(height: 5),
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: Colors.white.withValues(
+              alpha: 0.8,
+            ),
+            fontSize: 10,
+            fontWeight: FontWeight.w600,
+            height: 1.25,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 // ── Section Label ──────────────────────────────────────────────────────────────
 class _SectionLabel extends StatelessWidget {
   final String text;
@@ -290,9 +505,7 @@ class _QuickActionsGrid extends StatelessWidget {
         onTap: () {
           Navigator.push(
             context,
-            MaterialPageRoute(
-              builder: (_) => const ScanScreen(),
-            ),
+            MaterialPageRoute(builder: (_) => const ScanScreen()),
           );
         },
       ),
@@ -304,9 +517,7 @@ class _QuickActionsGrid extends StatelessWidget {
           Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (_) => const ScanScreen(
-                fromGallery: true,
-              ),
+              builder: (_) => const ScanScreen(fromGallery: true),
             ),
           );
         },
@@ -318,9 +529,7 @@ class _QuickActionsGrid extends StatelessWidget {
         onTap: () {
           Navigator.push(
             context,
-            MaterialPageRoute(
-              builder: (_) => const HistoryScreen(),
-            ),
+            MaterialPageRoute(builder: (_) => const HistoryScreen()),
           );
         },
       ),
@@ -331,9 +540,7 @@ class _QuickActionsGrid extends StatelessWidget {
         onTap: () {
           Navigator.push(
             context,
-            MaterialPageRoute(
-              builder: (_) => const InfoScreen(),
-            ),
+            MaterialPageRoute(builder: (_) => const InfoScreen()),
           );
         },
       ),
@@ -344,22 +551,7 @@ class _QuickActionsGrid extends StatelessWidget {
         onTap: () {
           Navigator.push(
             context,
-            MaterialPageRoute(
-              builder: (_) => const SavedReportsScreen(),
-            ),
-          );
-        },
-      ),
-      _ActionItem(
-        icon: Icons.smart_toy_rounded,
-        label: 'Maize\nAssistant',
-        color: AppTheme.primaryGreen,
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => const ChatScreen(),
-            ),
+            MaterialPageRoute(builder: (_) => const SavedReportsScreen()),
           );
         },
       ),
@@ -369,8 +561,7 @@ class _QuickActionsGrid extends StatelessWidget {
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: actions.length,
-      gridDelegate:
-          const SliverGridDelegateWithFixedCrossAxisCount(
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 3,
         crossAxisSpacing: 10,
         mainAxisSpacing: 10,
@@ -404,25 +595,16 @@ class _ActionItem extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
         child: Ink(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 8,
-            vertical: 14,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
           decoration: BoxDecoration(
             color: color.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: color.withValues(alpha: 0.2),
-            ),
+            border: Border.all(color: color.withValues(alpha: 0.2)),
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                icon,
-                color: color,
-                size: 28,
-              ),
+              Icon(icon, color: color, size: 28),
               const SizedBox(height: 8),
               Text(
                 label,
@@ -447,22 +629,10 @@ class _ActionItem extends StatelessWidget {
 // ── Disease Guide Grid ─────────────────────────────────────────────────────────
 class _DiseaseGuideGrid extends StatelessWidget {
   static const _diseases = [
-    {
-      'name': 'Northern Leaf Blight',
-      'color': 0xFF6B7C4A,
-    },
-    {
-      'name': 'Gray Leaf Spot',
-      'color': 0xFF8C8C7A,
-    },
-    {
-      'name': 'Common Rust',
-      'color': 0xFFB85C38,
-    },
-    {
-      'name': 'Healthy Leaf',
-      'color': 0xFF2D6A4F,
-    },
+    {'name': 'Northern Leaf Blight', 'color': 0xFF6B7C4A},
+    {'name': 'Gray Leaf Spot', 'color': 0xFF8C8C7A},
+    {'name': 'Common Rust', 'color': 0xFFB85C38},
+    {'name': 'Healthy Leaf', 'color': 0xFF2D6A4F},
   ];
 
   @override
@@ -496,11 +666,7 @@ class _DiseaseGuideGrid extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Icon(
-                  Icons.eco_rounded,
-                  color: color,
-                  size: 26,
-                ),
+                Icon(Icons.eco_rounded, color: color, size: 26),
                 Text(
                   d['name'] as String,
                   maxLines: 2,

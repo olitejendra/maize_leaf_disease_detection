@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import '../models/disease_model.dart';
+import '../widgets/chatbot_floating_button.dart';
 
 class ResultScreen extends StatefulWidget {
   final DiseaseInfo disease;
@@ -198,8 +199,10 @@ class _ResultScreenState extends State<ResultScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.bgLight,
-      body: CustomScrollView(
-        slivers: [
+      body: Stack(
+        children: [
+          CustomScrollView(
+            slivers: [
           // ── Result Hero ────────────────────────────────────────────
           SliverAppBar(
             expandedHeight: 300,
@@ -266,6 +269,15 @@ class _ResultScreenState extends State<ResultScreen>
                 const SizedBox(height: 100),
               ],
             ),
+          ),
+            ],
+          ),
+          ChatbotFloatingButton(
+            // disease: widget.disease,
+            // confidence: widget.confidence,
+            disease: widget.disease,
+            confidence: widget.confidence,
+            bottom: 18,
           ),
         ],
       ),
