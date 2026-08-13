@@ -10,12 +10,14 @@ class ResultScreen extends StatefulWidget {
   final DiseaseInfo disease;
   final double confidence;
   final String? imagePath;
+  final String? savedReportId;
 
   const ResultScreen({
     super.key,
     required this.disease,
     required this.confidence,
     this.imagePath,
+    this.savedReportId,
   });
 
   @override
@@ -28,11 +30,15 @@ class _ResultScreenState extends State<ResultScreen>
   int _activeTab = 0;
   bool _isSavingReport = false;
   bool _reportSaved = false;
-  
+  String? _savedReportId;
 
   @override
   void initState() {
     super.initState();
+
+    _savedReportId = widget.savedReportId;
+    _reportSaved = widget.savedReportId != null;
+
     _tabController = TabController(length: 3, vsync: this);
     _tabController.addListener(() {
       if (!mounted || _activeTab == _tabController.index) return;
@@ -61,7 +67,8 @@ class _ResultScreenState extends State<ResultScreen>
     return file.existsSync() ? file : null;
   }
 
-  Color get _diseaseColor => Color(widget.disease.colorHex);
+  // Color get _diseaseColor => Color(widget.disease.colorHex);
+  Color get _diseaseColor => _severityColor;
 
   Color get _severityColor {
     switch (widget.disease.severity.toLowerCase()) {
@@ -87,13 +94,18 @@ class _ResultScreenState extends State<ResultScreen>
   }
 
   bool get _isHealthy {
+    final severity = widget.disease.severity.toLowerCase();
+
     return widget.disease.isHealthy ||
-        widget.disease.name.toLowerCase() == 'healthy';
+        widget.disease.name.toLowerCase() == 'healthy' ||
+        severity == 'green' ||
+        severity == 'none' ||
+        severity == 'healthy';
   }
 
   String get _severityText {
     if (_isHealthy) {
-      return 'Healthy Leaf';
+      return 'Healthy';
     }
 
     return '${widget.disease.severity} Severity';
@@ -112,9 +124,7 @@ class _ResultScreenState extends State<ResultScreen>
 
     if (user == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please login to save the report.'),
-        ),
+        const SnackBar(content: Text('Please login to save the report.')),
       );
       return;
     }
@@ -124,33 +134,34 @@ class _ResultScreenState extends State<ResultScreen>
     });
 
     try {
-      await FirebaseFirestore.instance
+      final document = await FirebaseFirestore.instance
           .collection('users')
           .doc(user.uid)
           .collection('saved_reports')
           .add({
-        'id': widget.disease.id,
-        'name': widget.disease.name,
-        'scientificName': widget.disease.scientificName,
-        'severity': widget.disease.severity,
-        'description': widget.disease.description,
-        'symptoms': widget.disease.symptoms,
-        'causes': widget.disease.causes,
-        'suggestions': widget.disease.suggestions,
-        'colorHex': widget.disease.colorHex,
-        'isHealthy': widget.disease.isHealthy,
-        'prevention': widget.disease.prevention,
-        'treatment': widget.disease.treatment,
-        'confidence': widget.confidence,
-        'imagePath': widget.imagePath,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
+            'id': widget.disease.id,
+            'name': widget.disease.name,
+            'scientificName': widget.disease.scientificName,
+            'severity': widget.disease.severity,
+            'description': widget.disease.description,
+            'symptoms': widget.disease.symptoms,
+            'causes': widget.disease.causes,
+            'suggestions': widget.disease.suggestions,
+            'colorHex': widget.disease.colorHex,
+            'isHealthy': widget.disease.isHealthy,
+            'prevention': widget.disease.prevention,
+            'treatment': widget.disease.treatment,
+            'confidence': widget.confidence,
+            'imagePath': widget.imagePath,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
 
       if (!mounted) return;
 
       setState(() {
         _isSavingReport = false;
         _reportSaved = true;
+        _savedReportId = document.id;
       });
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -195,6 +206,92 @@ class _ResultScreenState extends State<ResultScreen>
     }
   }
 
+  Future<void> _unsaveReport() async {
+    if (_isSavingReport) return;
+
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please login to unsave the report.')),
+      );
+      return;
+    }
+
+    if (_savedReportId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Saved report could not be found.')),
+      );
+      return;
+    }
+
+    setState(() {
+      _isSavingReport = true;
+    });
+
+    try {
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .collection('saved_reports')
+          .doc(_savedReportId)
+          .delete();
+
+      if (!mounted) return;
+
+      setState(() {
+        _isSavingReport = false;
+        _reportSaved = false;
+        _savedReportId = null;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Report removed from saved reports.'),
+          backgroundColor: AppTheme.successGreen,
+        ),
+      );
+    } on FirebaseException catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _isSavingReport = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            e.code == 'permission-denied'
+                ? 'You do not have permission to remove this report.'
+                : 'Unable to unsave report: ${e.message ?? e.code}',
+          ),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _isSavingReport = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Unable to unsave report: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  Future<void> _toggleSavedReport() async {
+    if (_reportSaved) {
+      await _unsaveReport();
+    } else {
+      await _saveReport();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -203,73 +300,73 @@ class _ResultScreenState extends State<ResultScreen>
         children: [
           CustomScrollView(
             slivers: [
-          // ── Result Hero ────────────────────────────────────────────
-          SliverAppBar(
-            expandedHeight: 300,
-            pinned: true,
-            backgroundColor: _diseaseColor,
-            leading: IconButton(
-              icon:
-                  const Icon(Icons.arrow_back_ios_rounded, color: Colors.white),
-              onPressed: () => Navigator.pop(context),
-            ),
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.share_rounded, color: Colors.white),
-                onPressed: () {},
-              ),
-            ],
-            title: const Text('Diagnosis Result'),
-            flexibleSpace: FlexibleSpaceBar(
-              background: _buildResultHero(),
-            ),
-          ),
-
-          SliverToBoxAdapter(
-            child: Column(
-              children: [
-                // ── Confidence Bar ─────────────────────────────────
-                _ConfidenceCard(
-                  confidence: widget.confidence,
-                  color: _diseaseColor,
-                ),
-
-                // ── Tab Bar ────────────────────────────────────────
-                Container(
-                  color: Colors.white,
-                  child: TabBar(
-                    controller: _tabController,
-                    labelColor: AppTheme.primaryGreen,
-                    unselectedLabelColor: Colors.grey,
-                    indicatorColor: AppTheme.primaryGreen,
-                    indicatorWeight: 3,
-                    labelStyle: const TextStyle(
-                      fontFamily: 'Nunito',
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13,
-                    ),
-                    tabs: const [
-                      Tab(text: 'Overview'),
-                      Tab(text: 'Symptoms'),
-                      Tab(text: 'Treatment'),
-                    ],
+              // ── Result Hero ────────────────────────────────────────────
+              SliverAppBar(
+                expandedHeight: 380,
+                pinned: true,
+                backgroundColor: _diseaseColor,
+                leading: IconButton(
+                  icon: const Icon(
+                    Icons.arrow_back_ios_rounded,
+                    color: Colors.white,
                   ),
+                  onPressed: () => Navigator.pop(context),
                 ),
+                actions: [
+                  IconButton(
+                    icon: const Icon(Icons.share_rounded, color: Colors.white),
+                    onPressed: () {},
+                  ),
+                ],
+                title: const Text('Diagnosis Result'),
+                flexibleSpace: FlexibleSpaceBar(background: _buildResultHero()),
+              ),
 
-                // ── Tab Content ────────────────────────────────────
-                IndexedStack(
-                  index: _activeTab,
+              SliverToBoxAdapter(
+                child: Column(
                   children: [
-                    _OverviewTab(disease: widget.disease),
-                    _SymptomsTab(disease: widget.disease),
-                    _TreatmentTab(disease: widget.disease),
+                    // ── Confidence Bar ─────────────────────────────────
+                    _ConfidenceCard(
+                      confidence: widget.confidence,
+                      color: _diseaseColor,
+                    ),
+
+                    // ── Tab Bar ────────────────────────────────────────
+                    Container(
+                      color: Colors.white,
+                      child: TabBar(
+                        controller: _tabController,
+                        labelColor: AppTheme.primaryGreen,
+                        unselectedLabelColor: Colors.grey,
+                        indicatorColor: AppTheme.primaryGreen,
+                        indicatorWeight: 3,
+                        labelStyle: const TextStyle(
+                          fontFamily: 'Nunito',
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                        ),
+                        tabs: const [
+                          Tab(text: 'Overview'),
+                          Tab(text: 'Symptoms'),
+                          Tab(text: 'Treatment'),
+                        ],
+                      ),
+                    ),
+
+                    // ── Tab Content ────────────────────────────────────
+                    IndexedStack(
+                      index: _activeTab,
+                      children: [
+                        _OverviewTab(disease: widget.disease),
+                        _SymptomsTab(disease: widget.disease),
+                        _TreatmentTab(disease: widget.disease),
+                      ],
+                    ),
+
+                    const SizedBox(height: 100),
                   ],
                 ),
-
-                const SizedBox(height: 100),
-              ],
-            ),
-          ),
+              ),
             ],
           ),
           ChatbotFloatingButton(
@@ -285,7 +382,7 @@ class _ResultScreenState extends State<ResultScreen>
       // ── Bottom Action Bar ──────────────────────────────────────────
       bottomNavigationBar: _BottomActionBar(
         onScanAgain: () => Navigator.pop(context),
-        onSaveReport: _saveReport,
+        onSaveReport: _toggleSavedReport,
         isSaving: _isSavingReport,
         isSaved: _reportSaved,
       ),
@@ -296,10 +393,7 @@ class _ResultScreenState extends State<ResultScreen>
     return Container(
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [
-            _diseaseColor,
-            _diseaseColor.withValues(alpha: 0.7),
-          ],
+          colors: [_diseaseColor, _diseaseColor.withValues(alpha: 0.7)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -332,8 +426,8 @@ class _ResultScreenState extends State<ResultScreen>
                       borderRadius: BorderRadius.circular(12),
                       child: Image.file(
                         _resultImageFile!,
-                        width: 60,
-                        height: 60,
+                        width: double.infinity,
+                        height: 190,
                         fit: BoxFit.cover,
                         errorBuilder: (_, _, _) {
                           return Container(
@@ -349,24 +443,31 @@ class _ResultScreenState extends State<ResultScreen>
                         },
                       ),
                     ),
+
                     const SizedBox(height: 12),
                   ],
                   Row(
                     children: [
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 4),
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
                         decoration: BoxDecoration(
                           color: _severityColor.withValues(alpha: 0.25),
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
-                              color: _severityColor.withValues(alpha: 0.5)),
+                            color: _severityColor.withValues(alpha: 0.5),
+                          ),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(_severityIcon,
-                                size: 12, color: _severityColor),
+                            Icon(
+                              _severityIcon,
+                              size: 12,
+                              color: _severityColor,
+                            ),
                             const SizedBox(width: 4),
                             Text(
                               _severityText,
@@ -467,12 +568,9 @@ class _ConfidenceCard extends StatelessWidget {
                   (confidence / 100).clamp(0.0, 1.0) >= 0.9
                       ? '✅ High confidence — reliable diagnosis'
                       : (confidence / 100).clamp(0.0, 1.0) >= 0.7
-                          ? '⚠️ Moderate confidence — consider re-scan'
-                          : '❌ Low confidence — please re-scan',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: Colors.grey.shade500,
-                  ),
+                      ? '⚠️ Moderate confidence — consider re-scan'
+                      : '❌ Low confidence — please re-scan',
+                  style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
                 ),
               ],
             ),
@@ -580,12 +678,16 @@ class _SymptomsTab extends StatelessWidget {
               color: AppTheme.warningOrange.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                  color: AppTheme.warningOrange.withValues(alpha: 0.25)),
+                color: AppTheme.warningOrange.withValues(alpha: 0.25),
+              ),
             ),
             child: const Row(
               children: [
-                Icon(Icons.info_rounded,
-                    color: AppTheme.warningOrange, size: 18),
+                Icon(
+                  Icons.info_rounded,
+                  color: AppTheme.warningOrange,
+                  size: 18,
+                ),
                 SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -609,24 +711,19 @@ class _SymptomsTab extends StatelessWidget {
           else
             ...List.generate(
               disease.symptoms.length,
-              (i) => _NumberedSymptom(
-                number: i + 1,
-                text: disease.symptoms[i],
-              ),
+              (i) => _NumberedSymptom(number: i + 1, text: disease.symptoms[i]),
             ),
         ],
       ),
     );
   }
 }
+
 class _EmptyInformationCard extends StatelessWidget {
   final IconData icon;
   final String message;
 
-  const _EmptyInformationCard({
-    required this.icon,
-    required this.message,
-  });
+  const _EmptyInformationCard({required this.icon, required this.message});
 
   @override
   Widget build(BuildContext context) {
@@ -636,25 +733,16 @@ class _EmptyInformationCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: Colors.grey.shade200,
-        ),
+        border: Border.all(color: Colors.grey.shade200),
       ),
       child: Column(
         children: [
-          Icon(
-            icon,
-            size: 34,
-            color: Colors.grey,
-          ),
+          Icon(icon, size: 34, color: Colors.grey),
           const SizedBox(height: 10),
           Text(
             message,
             textAlign: TextAlign.center,
-            style: TextStyle(
-              color: Colors.grey.shade600,
-              height: 1.4,
-            ),
+            style: TextStyle(color: Colors.grey.shade600, height: 1.4),
           ),
         ],
       ),
@@ -736,7 +824,8 @@ class _TreatmentTab extends StatelessWidget {
               ),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                  color: AppTheme.successGreen.withValues(alpha: 0.3)),
+                color: AppTheme.successGreen.withValues(alpha: 0.3),
+              ),
             ),
             child: const Row(
               children: [
@@ -756,7 +845,7 @@ class _TreatmentTab extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 20),         
+          const SizedBox(height: 20),
           if (disease.treatment.trim().isNotEmpty) ...[
             const Text(
               'Recommended Treatment',
@@ -806,9 +895,7 @@ class _TreatmentTab extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             ...disease.suggestions.map(
-              (suggestion) => _SuggestionCard(
-                text: suggestion,
-              ),
+              (suggestion) => _SuggestionCard(text: suggestion),
             ),
           ],
 
@@ -846,18 +933,12 @@ class _TreatmentInformationCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: color.withValues(alpha: 0.25),
-        ),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            icon,
-            color: color,
-            size: 22,
-          ),
+          Icon(icon, color: color, size: 22),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -1017,12 +1098,8 @@ class _BottomActionBar extends StatelessWidget {
                   ),
                 ),
                 style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 14,
-                  ),
-                  side: const BorderSide(
-                    color: AppTheme.primaryGreen,
-                  ),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  side: const BorderSide(color: AppTheme.primaryGreen),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),
@@ -1032,8 +1109,7 @@ class _BottomActionBar extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: ElevatedButton.icon(
-                onPressed:
-                    isSaving || isSaved ? null : onSaveReport,
+                onPressed: isSaving ? null : onSaveReport,
                 icon: isSaving
                     ? const SizedBox(
                         width: 18,
@@ -1045,30 +1121,24 @@ class _BottomActionBar extends StatelessWidget {
                       )
                     : Icon(
                         isSaved
-                            ? Icons.check_circle_rounded
+                            ? Icons.bookmark_remove_rounded
                             : Icons.save_alt_rounded,
                       ),
                 label: Text(
                   isSaving
-                      ? 'Saving...'
+                      ? (isSaved ? 'Removing...' : 'Saving...')
                       : isSaved
-                          ? 'Report Saved'
-                          : 'Save Report',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                  ),
+                      ? 'Unsave Report'
+                      : 'Save Report',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 14,
-                  ),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
                   backgroundColor: isSaved
-                      ? AppTheme.successGreen
+                      ? Colors.red.shade600
                       : AppTheme.primaryGreen,
                   foregroundColor: Colors.white,
-                  disabledBackgroundColor: isSaved
-                      ? AppTheme.successGreen
-                      : Colors.grey.shade400,
+                  disabledBackgroundColor: Colors.grey.shade400,
                   disabledForegroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),

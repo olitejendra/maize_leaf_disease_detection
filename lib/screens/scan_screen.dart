@@ -41,8 +41,10 @@ class _ScanScreenState extends State<ScanScreen>
       vsync: this,
       duration: const Duration(milliseconds: 1000),
     )..repeat(reverse: true);
-    _pulseAnim =
-        Tween<double>(begin: 0.95, end: 1.05).animate(_pulseController);
+    _pulseAnim = Tween<double>(
+      begin: 0.95,
+      end: 1.05,
+    ).animate(_pulseController);
 
     if (widget.fromGallery) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _pickFromGallery());
@@ -110,9 +112,7 @@ class _ScanScreenState extends State<ScanScreen>
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Unable to capture the image.'),
-        ),
+        const SnackBar(content: Text('Unable to capture the image.')),
       );
     } finally {
       _isPickingImage = false;
@@ -150,7 +150,7 @@ class _ScanScreenState extends State<ScanScreen>
   }
 
   Future<void> _startAnalysis() async {
-  // Prevent multiple API calls from repeated taps.
+    // Prevent multiple API calls from repeated taps.
     if (_isAnalyzing) return;
 
     final selectedImage = _selectedImage;
@@ -187,24 +187,19 @@ class _ScanScreenState extends State<ScanScreen>
 
     try {
       // Update the analysis steps while waiting for the actual API.
-      progressTimer = Timer.periodic(
-        const Duration(milliseconds: 600),
-        (_) {
-          if (!mounted) return;
+      progressTimer = Timer.periodic(const Duration(milliseconds: 600), (_) {
+        if (!mounted) return;
 
-          if (_analyzeStep < _analyzeSteps.length - 1) {
-            setState(() {
-              _analyzeStep++;
-            });
-          }
-        },
-      );
+        if (_analyzeStep < _analyzeSteps.length - 1) {
+          setState(() {
+            _analyzeStep++;
+          });
+        }
+      });
 
       final stopwatch = Stopwatch()..start();
 
-      final result = await ApiService.predictDisease(
-        selectedImage,
-      );
+      final result = await ApiService.predictDisease(selectedImage);
 
       stopwatch.stop();
 
@@ -245,7 +240,6 @@ class _ScanScreenState extends State<ScanScreen>
       //   treatment: result.treatment,
       // );
 
-
       final diseaseId = _normalizeDiseaseId(result.disease);
 
       // Search for matching information in the local DiseaseDatabase.
@@ -282,7 +276,8 @@ class _ScanScreenState extends State<ScanScreen>
         scientificName: localDisease?.scientificName ?? '',
 
         // Use API severity first, then local severity.
-        severity: result.severity.isNotEmpty &&
+        severity:
+            result.severity.isNotEmpty &&
                 result.severity.toLowerCase() != 'unknown'
             ? result.severity
             : localDisease?.severity ?? 'Unknown',
@@ -308,7 +303,8 @@ class _ScanScreenState extends State<ScanScreen>
             ? treatmentSuggestions
             : localDisease?.suggestions ?? <String>[],
 
-        colorHex: localDisease?.colorHex ??
+        colorHex:
+            localDisease?.colorHex ??
             _getDiseaseColor(
               isHealthy: result.isHealthy,
               severity: result.severity,
@@ -324,7 +320,6 @@ class _ScanScreenState extends State<ScanScreen>
             ? result.treatment
             : localDisease?.treatment ?? '',
       );
-
 
       setState(() {
         _analyzeStep = _analyzeSteps.length - 1;
@@ -367,14 +362,9 @@ class _ScanScreenState extends State<ScanScreen>
         builder: (_) => AlertDialog(
           title: const Row(
             children: [
-              Icon(
-                Icons.warning_amber_rounded,
-                color: Colors.orange,
-              ),
+              Icon(Icons.warning_amber_rounded, color: Colors.orange),
               SizedBox(width: 8),
-              Expanded(
-                child: Text('Invalid Image'),
-              ),
+              Expanded(child: Text('Invalid Image')),
             ],
           ),
           content: Text(e.message),
@@ -399,9 +389,7 @@ class _ScanScreenState extends State<ScanScreen>
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            e.toString().replaceFirst('Exception: ', ''),
-          ),
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
           backgroundColor: Colors.red.shade700,
           behavior: SnackBarBehavior.floating,
         ),
@@ -417,10 +405,7 @@ class _ScanScreenState extends State<ScanScreen>
     }
   }
 
-  int _getDiseaseColor({
-    required bool isHealthy,
-    required String severity,
-  }) {
+  int _getDiseaseColor({required bool isHealthy, required String severity}) {
     if (isHealthy) {
       return 0xFF2D6A4F;
     }
@@ -465,10 +450,7 @@ class _ScanScreenState extends State<ScanScreen>
         children: [
           const SizedBox(height: 8),
           // Image Preview Area
-          _ImagePreviewArea(
-            image: _selectedImage,
-            onTap: _pickFromGallery,
-          ),
+          _ImagePreviewArea(image: _selectedImage, onTap: _pickFromGallery),
           const SizedBox(height: 24),
 
           // Instruction Card
@@ -545,10 +527,7 @@ class _ScanScreenState extends State<ScanScreen>
                       AppTheme.primaryGreen.withValues(alpha: 0.1),
                     ],
                   ),
-                  border: Border.all(
-                    color: AppTheme.lightGreen,
-                    width: 3,
-                  ),
+                  border: Border.all(color: AppTheme.lightGreen, width: 3),
                 ),
                 child: const Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -580,11 +559,7 @@ class _ScanScreenState extends State<ScanScreen>
             const Text(
               'Our CNN model is processing the image\nto detect diseases accurately.',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 14,
-                color: Colors.grey,
-                height: 1.5,
-              ),
+              style: TextStyle(fontSize: 14, color: Colors.grey, height: 1.5),
             ),
             const SizedBox(height: 40),
 
@@ -595,21 +570,23 @@ class _ScanScreenState extends State<ScanScreen>
               return AnimatedContainer(
                 duration: const Duration(milliseconds: 300),
                 margin: const EdgeInsets.symmetric(vertical: 6),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
                 decoration: BoxDecoration(
                   color: isDone
                       ? AppTheme.successGreen.withValues(alpha: 0.1)
                       : isCurrent
-                          ? AppTheme.primaryGreen.withValues(alpha: 0.08)
-                          : Colors.transparent,
+                      ? AppTheme.primaryGreen.withValues(alpha: 0.08)
+                      : Colors.transparent,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: isDone
                         ? AppTheme.successGreen.withValues(alpha: 0.3)
                         : isCurrent
-                            ? AppTheme.primaryGreen.withValues(alpha: 0.3)
-                            : Colors.grey.withValues(alpha: 0.15),
+                        ? AppTheme.primaryGreen.withValues(alpha: 0.3)
+                        : Colors.grey.withValues(alpha: 0.15),
                   ),
                 ),
                 child: Row(
@@ -617,32 +594,39 @@ class _ScanScreenState extends State<ScanScreen>
                     AnimatedSwitcher(
                       duration: const Duration(milliseconds: 300),
                       child: isDone
-                          ? const Icon(Icons.check_circle_rounded,
-                              color: AppTheme.successGreen, size: 20)
+                          ? const Icon(
+                              Icons.check_circle_rounded,
+                              color: AppTheme.successGreen,
+                              size: 20,
+                            )
                           : isCurrent
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.5,
-                                    color: AppTheme.primaryGreen,
-                                  ),
-                                )
-                              : Icon(Icons.radio_button_unchecked,
-                                  color: Colors.grey.shade300, size: 20),
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.5,
+                                color: AppTheme.primaryGreen,
+                              ),
+                            )
+                          : Icon(
+                              Icons.radio_button_unchecked,
+                              color: Colors.grey.shade300,
+                              size: 20,
+                            ),
                     ),
                     const SizedBox(width: 12),
                     Text(
                       _analyzeSteps[i],
                       style: TextStyle(
                         fontSize: 13,
-                        fontWeight:
-                            isCurrent ? FontWeight.w700 : FontWeight.w500,
+                        fontWeight: isCurrent
+                            ? FontWeight.w700
+                            : FontWeight.w500,
                         color: isDone
                             ? AppTheme.successGreen
                             : isCurrent
-                                ? AppTheme.primaryGreen
-                                : Colors.grey,
+                            ? AppTheme.primaryGreen
+                            : Colors.grey,
                       ),
                     ),
                   ],
@@ -714,10 +698,7 @@ class _ImagePreviewArea extends StatelessWidget {
                   const SizedBox(height: 8),
                   Text(
                     'Supports JPG, PNG • Max 10MB',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: Colors.grey.shade400,
-                    ),
+                    style: TextStyle(fontSize: 11, color: Colors.grey.shade400),
                   ),
                 ],
               ),
@@ -731,9 +712,9 @@ class _InstructionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tips = [
-      ('📸', 'Good lighting', 'Natural daylight gives best results'),
-      ('🎯', 'Focus on lesion', 'Center the diseased area in frame'),
-      ('📏', 'Right distance', 'Hold 15–20 cm from the leaf'),
+      ('Good lighting', 'Natural daylight gives best results'),
+      ('Focus on lesion', 'Center the diseased area in frame'),
+      ('Right distance', 'Hold 15–20 mm from the leaf'),
     ];
 
     return Container(
@@ -766,27 +747,35 @@ class _InstructionCard extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 5),
               child: Row(
                 children: [
-                  Text(t.$1, style: const TextStyle(fontSize: 18)),
-                  const SizedBox(width: 12),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        t.$2,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: AppTheme.deepBrown,
+                  // Text(t.$1, style: const TextStyle(fontSize: 18)),
+                  // const SizedBox(width: 12),
+                  const Icon(
+                    Icons.arrow_right_rounded,
+                    color: AppTheme.primaryGreen,
+                    size: 24,
+                  ),
+
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          t.$1,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.deepBrown,
+                          ),
                         ),
-                      ),
-                      Text(
-                        t.$3,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Colors.grey.shade500,
+                        Text(
+                          t.$2,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Colors.grey.shade500,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               ),

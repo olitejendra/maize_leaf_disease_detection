@@ -112,7 +112,7 @@ class _RegisterScreenState extends State<RegisterScreen>
       });
     }
   }
-  
+
   // In your Register screen
 
   @override
@@ -185,8 +185,9 @@ class _RegisterScreenState extends State<RegisterScreen>
                               if (v == null || v.isEmpty) {
                                 return 'Please enter your email';
                               }
-                              if (!RegExp(r'^[\w-.]+@([\w-]+\.)+[\w]{2,4}$')
-                                  .hasMatch(v)) {
+                              if (!RegExp(
+                                r'^[\w-.]+@([\w-]+\.)+[\w]{2,4}$',
+                              ).hasMatch(v)) {
                                 return 'Enter a valid email address';
                               }
                               return null;
@@ -256,7 +257,8 @@ class _RegisterScreenState extends State<RegisterScreen>
                                 size: 20,
                               ),
                               onPressed: () => setState(
-                                  () => _obscureConfirm = !_obscureConfirm),
+                                () => _obscureConfirm = !_obscureConfirm,
+                              ),
                             ),
                             validator: (v) {
                               if (v == null || v.isEmpty) {
@@ -294,8 +296,9 @@ class _RegisterScreenState extends State<RegisterScreen>
                                   borderRadius: BorderRadius.circular(16),
                                 ),
                                 elevation: 4,
-                                shadowColor: AppTheme.primaryGreen
-                                    .withValues(alpha: 0.4),
+                                shadowColor: AppTheme.primaryGreen.withValues(
+                                  alpha: 0.4,
+                                ),
                               ),
                               child: _isLoading
                                   ? const SizedBox(
@@ -325,13 +328,16 @@ class _RegisterScreenState extends State<RegisterScreen>
                               Text(
                                 'Already have an account? ',
                                 style: TextStyle(
-                                    fontSize: 13, color: Colors.grey.shade500),
+                                  fontSize: 13,
+                                  color: Colors.grey.shade500,
+                                ),
                               ),
                               GestureDetector(
                                 onTap: () => Navigator.pushReplacement(
                                   context,
                                   MaterialPageRoute(
-                                      builder: (_) => const LoginScreen()),
+                                    builder: (_) => const LoginScreen(),
+                                  ),
                                 ),
                                 child: Text(
                                   'Sign In',
@@ -387,8 +393,11 @@ class _RegisterHeader extends StatelessWidget {
                 color: Colors.white.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Icon(Icons.arrow_back_ios_rounded,
-                  color: Colors.white, size: 18),
+              child: const Icon(
+                Icons.arrow_back_ios_rounded,
+                color: Colors.white,
+                size: 18,
+              ),
             ),
           ),
           const SizedBox(width: 14),
@@ -412,8 +421,8 @@ class _RegisterHeader extends StatelessWidget {
               ),
             ],
           ),
-          const Spacer(),
-          const Text('🌱', style: TextStyle(fontSize: 36)),
+          // const Spacer(),
+          // const Text('🌱', style: TextStyle(fontSize: 36)),
         ],
       ),
     );
@@ -438,8 +447,8 @@ class _PasswordStrengthHint extends StatelessWidget {
     final label = strength == 1
         ? ('Weak', AppTheme.errorRed)
         : strength == 2
-            ? ('Fair', AppTheme.warningOrange)
-            : ('Strong', AppTheme.successGreen);
+        ? ('Fair', AppTheme.warningOrange)
+        : ('Strong', AppTheme.successGreen);
 
     return Row(
       children: [
@@ -519,15 +528,18 @@ class _InputField extends StatelessWidget {
           decoration: InputDecoration(
             hintText: hint,
             hintStyle: TextStyle(
-                color: Colors.grey.shade400,
-                fontSize: 13,
-                fontWeight: FontWeight.w500),
+              color: Colors.grey.shade400,
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+            ),
             prefixIcon: Icon(icon, color: AppTheme.primaryGreen, size: 20),
             suffixIcon: suffixIcon,
             filled: true,
             fillColor: Colors.white,
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 14,
+            ),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
               borderSide: BorderSide(color: Colors.grey.shade200),
@@ -538,18 +550,24 @@ class _InputField extends StatelessWidget {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide:
-                  const BorderSide(color: AppTheme.primaryGreen, width: 1.5),
+              borderSide: const BorderSide(
+                color: AppTheme.primaryGreen,
+                width: 1.5,
+              ),
             ),
             errorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide:
-                  const BorderSide(color: AppTheme.errorRed, width: 1.5),
+              borderSide: const BorderSide(
+                color: AppTheme.errorRed,
+                width: 1.5,
+              ),
             ),
             focusedErrorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide:
-                  const BorderSide(color: AppTheme.errorRed, width: 1.5),
+              borderSide: const BorderSide(
+                color: AppTheme.errorRed,
+                width: 1.5,
+              ),
             ),
           ),
         ),
@@ -573,8 +591,11 @@ class _ErrorBanner extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(Icons.error_outline_rounded,
-              color: AppTheme.errorRed, size: 18),
+          const Icon(
+            Icons.error_outline_rounded,
+            color: AppTheme.errorRed,
+            size: 18,
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(

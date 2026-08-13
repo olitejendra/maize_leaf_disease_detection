@@ -93,22 +93,22 @@ class _SplashScreenState extends State<SplashScreen>
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Container(
-                    width: 110,
-                    height: 110,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(30),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.3),
-                        width: 2,
-                      ),
-                    ),
-                    child: const Center(
-                      child: Text('🌽', style: TextStyle(fontSize: 60)),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
+                  // Container(
+                  //   width: 110,
+                  //   height: 110,
+                  //   decoration: BoxDecoration(
+                  //     color: Colors.white.withValues(alpha: 0.15),
+                  //     borderRadius: BorderRadius.circular(30),
+                  //     border: Border.all(
+                  //       color: Colors.white.withValues(alpha: 0.3),
+                  //       width: 2,
+                  //     ),
+                  //   ),
+                  //   child: const Center(
+                  //     child: Text('🌽', style: TextStyle(fontSize: 60)),
+                  //   ),
+                  // ),
+                  // const SizedBox(height: 24),
                   Text(
                     'MaizeScan',
                     style: GoogleFonts.nunito(

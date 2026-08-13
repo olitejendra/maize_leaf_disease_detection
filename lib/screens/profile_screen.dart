@@ -60,14 +60,125 @@ class _ProfileScreenState extends State<ProfileScreen> {
     setState(() => loading = false);
   }
 
+  // Future<void> logout() async {
+  //   await AuthService.logout();
+
+  //   if (!mounted) return;
+
+  //   Navigator.pushAndRemoveUntil(
+  //     context,
+  //     MaterialPageRoute(builder: (_) => const LoginScreen()),
+  //     (route) => false,
+  //   );
+  // }
+
   Future<void> logout() async {
+    final shouldLogout = await showDialog<bool>(
+      context:   context,
+      barrierDismissible: false,
+      builder: (BuildContext dialogContext) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+
+          // Logout icon
+          icon: const CircleAvatar(
+            radius: 28,
+            backgroundColor: Color(0xFFFFEBEE),
+            child: Icon(
+              Icons.logout_rounded,
+              color: Colors.redAccent,
+              size: 30,
+            ),
+          ),
+
+          title: const Text(
+            'Logout',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              color: primaryGreen,
+            ),
+          ),
+
+          content: const Text(
+            'Are you sure you want to logout?',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 14,
+              color: Colors.grey,
+            ),
+          ),
+
+          actionsAlignment: MainAxisAlignment.center,
+          actions: [
+            // Cancel button
+            OutlinedButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, false);
+              },
+              style: OutlinedButton.styleFrom(
+                foregroundColor: primaryGreen,
+                side: const BorderSide(color: primaryGreen),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 12,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              child: const Text(
+                'Cancel',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+
+            // Logout button
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, true);
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.redAccent,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 12,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              child: const Text(
+                'Logout',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    // User pressed Cancel
+    if (shouldLogout != true) return;
+
+    // Actually logout
     await AuthService.logout();
 
     if (!mounted) return;
 
+    // Remove all previous screens and go to login
     Navigator.pushAndRemoveUntil(
       context,
-      MaterialPageRoute(builder: (_) => const LoginScreen()),
+      MaterialPageRoute(
+        builder: (_) => const LoginScreen(),
+      ),
       (route) => false,
     );
   }

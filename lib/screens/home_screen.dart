@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-
 import '../theme/app_theme.dart';
 import 'history_screen.dart';
 import 'info_screen.dart';
@@ -9,7 +8,6 @@ import 'scan_screen.dart';
 import '../widgets/chatbot_floating_button.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -126,15 +124,15 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                         const _ScanStatisticsCard(),
                         const SizedBox(height: 28),
                         const _SectionLabel('Quick Actions'),
-                        // const SizedBox(height: 12),
+                        const SizedBox(height: 8),
                         const _QuickActionsGrid(),
                         const SizedBox(height: 28),
                         const _SectionLabel('Disease Guide'),
-                        // const SizedBox(height: 12),
+                        const SizedBox(height: 8),
                         _DiseaseGuideGrid(),
                         const SizedBox(height: 28),
                         const _SectionLabel('Tips & Alerts'),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 8),
                         const _TipsBanner(),
                         const SizedBox(height: 100),
                       ],
@@ -278,8 +276,7 @@ class _ScanStatisticsCard extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    return StreamBuilder<
-        QuerySnapshot<Map<String, dynamic>>>(
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: FirebaseFirestore.instance
           .collection('users')
           .doc(user.uid)
@@ -290,8 +287,7 @@ class _ScanStatisticsCard extends StatelessWidget {
           return const SizedBox.shrink();
         }
 
-        if (snapshot.connectionState ==
-            ConnectionState.waiting) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
           return Container(
             height: 105,
             decoration: BoxDecoration(
@@ -317,38 +313,25 @@ class _ScanStatisticsCard extends StatelessWidget {
         for (final document in docs) {
           final data = document.data();
 
-          final diseaseName = (
-            data['name'] ??
-            data['diseaseName'] ??
-            ''
-          )
+          final diseaseName = (data['name'] ?? data['diseaseName'] ?? '')
               .toString()
               .trim();
 
           if (diseaseName.isNotEmpty &&
-              diseaseName.toLowerCase() !=
-                  'healthy' &&
-              diseaseName.toLowerCase() !=
-                  'healthy leaf' &&
-              diseaseName.toLowerCase() !=
-                  'unknown disease') {
-            detectedDiseases.add(
-              diseaseName.toLowerCase(),
-            );
+              diseaseName.toLowerCase() != 'healthy' &&
+              diseaseName.toLowerCase() != 'healthy leaf' &&
+              diseaseName.toLowerCase() != 'unknown disease') {
+            detectedDiseases.add(diseaseName.toLowerCase());
           }
 
-          final rawConfidence =
-              data['confidence'];
+          final rawConfidence = data['confidence'];
 
           double? confidence;
 
           if (rawConfidence is num) {
-            confidence =
-                rawConfidence.toDouble();
+            confidence = rawConfidence.toDouble();
           } else {
-            confidence = double.tryParse(
-              rawConfidence?.toString() ?? '',
-            );
+            confidence = double.tryParse(rawConfidence?.toString() ?? '');
           }
 
           if (confidence != null) {
@@ -357,30 +340,23 @@ class _ScanStatisticsCard extends StatelessWidget {
           }
         }
 
-        final averageConfidence =
-            confidenceCount == 0
-                ? 0.0
-                : totalConfidence /
-                    confidenceCount;
+        final averageConfidence = confidenceCount == 0
+            ? 0.0
+            : totalConfidence / confidenceCount;
 
         return Container(
-          padding: const EdgeInsets.symmetric(
-            vertical: 18,
-            horizontal: 12,
-          ),
+          padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 12),
           decoration: BoxDecoration(
             gradient: LinearGradient(
               colors: [
                 AppTheme.primaryGreen,
-                AppTheme.primaryGreen
-                    .withValues(alpha: 0.88),
+                AppTheme.primaryGreen.withValues(alpha: 0.88),
               ],
             ),
             borderRadius: BorderRadius.circular(22),
             boxShadow: [
               BoxShadow(
-                color: AppTheme.primaryGreen
-                    .withValues(alpha: 0.18),
+                color: AppTheme.primaryGreen.withValues(alpha: 0.18),
                 blurRadius: 16,
                 offset: const Offset(0, 6),
               ),
@@ -399,8 +375,7 @@ class _ScanStatisticsCard extends StatelessWidget {
 
               Expanded(
                 child: _StatisticItem(
-                  value:
-                      '${detectedDiseases.length}',
+                  value: '${detectedDiseases.length}',
                   label: 'Diseases\nDetected',
                 ),
               ),
@@ -409,8 +384,7 @@ class _ScanStatisticsCard extends StatelessWidget {
 
               Expanded(
                 child: _StatisticItem(
-                  value:
-                      '${averageConfidence.toStringAsFixed(1)}%',
+                  value: '${averageConfidence.toStringAsFixed(1)}%',
                   label: 'Average\nConfidence',
                 ),
               ),
@@ -425,9 +399,7 @@ class _ScanStatisticsCard extends StatelessWidget {
     return Container(
       height: 48,
       width: 1,
-      color: Colors.white.withValues(
-        alpha: 0.25,
-      ),
+      color: Colors.white.withValues(alpha: 0.25),
     );
   }
 }
@@ -436,10 +408,7 @@ class _StatisticItem extends StatelessWidget {
   final String value;
   final String label;
 
-  const _StatisticItem({
-    required this.value,
-    required this.label,
-  });
+  const _StatisticItem({required this.value, required this.label});
 
   @override
   Widget build(BuildContext context) {
@@ -459,9 +428,7 @@ class _StatisticItem extends StatelessWidget {
           label,
           textAlign: TextAlign.center,
           style: TextStyle(
-            color: Colors.white.withValues(
-              alpha: 0.8,
-            ),
+            color: Colors.white.withValues(alpha: 0.8),
             fontSize: 10,
             fontWeight: FontWeight.w600,
             height: 1.25,
@@ -559,6 +526,7 @@ class _QuickActionsGrid extends StatelessWidget {
 
     return GridView.builder(
       shrinkWrap: true,
+      padding: EdgeInsets.zero,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: actions.length,
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -639,6 +607,7 @@ class _DiseaseGuideGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     return GridView.builder(
       shrinkWrap: true,
+      padding: EdgeInsets.zero,
       physics: const NeverScrollableScrollPhysics(),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
