@@ -210,36 +210,6 @@ class _ScanScreenState extends State<ScanScreen>
 
       if (!mounted) return;
 
-      // final treatmentSuggestions = result.treatment
-      //     .split(RegExp(r'[.!?]'))
-      //     .map((item) => item.trim())
-      //     .where((item) => item.isNotEmpty)
-      //     .toList();
-
-      // final disease = DiseaseInfo(
-      //   id: result.disease
-      //       .toLowerCase()
-      //       .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
-      //       .replaceAll(RegExp(r'^_|_$'), ''),
-      //   name: result.disease,
-      //   scientificName: '',
-      //   severity: result.severity,
-      //   description: result.description,
-
-      //   // These now come from the updated ApiService.
-      //   symptoms: result.symptoms,
-      //   causes: result.causes,
-
-      //   suggestions: treatmentSuggestions,
-      //   colorHex: _getDiseaseColor(
-      //     isHealthy: result.isHealthy,
-      //     severity: result.severity,
-      //   ),
-      //   isHealthy: result.isHealthy,
-      //   prevention: result.prevention,
-      //   treatment: result.treatment,
-      // );
-
       final diseaseId = _normalizeDiseaseId(result.disease);
 
       // Search for matching information in the local DiseaseDatabase.
@@ -714,7 +684,7 @@ class _InstructionCard extends StatelessWidget {
     final tips = [
       ('Good lighting', 'Natural daylight gives best results'),
       ('Focus on lesion', 'Center the diseased area in frame'),
-      ('Right distance', 'Hold 15–20 mm from the leaf'),
+      ('Right distance', 'Hold 15–20 cm from the leaf'),
     ];
 
     return Container(

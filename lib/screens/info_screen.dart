@@ -334,45 +334,45 @@ class _AboutCNNCard extends StatelessWidget {
               height: 1.6,
             ),
           ),
-          SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            children: [
-              _Tag('TensorFlow Lite'),
-              _Tag('MobileNetV2'),
-              _Tag('Transfer Learning'),
-              _Tag('~90% Accuracy'),
-            ],
-          ),
+          // SizedBox(height: 12),
+          // Wrap(
+          //   spacing: 8,
+          //   runSpacing: 6,
+          //   children: [
+          //     _Tag('TensorFlow Lite'),
+          //     _Tag('MobileNetV2'),
+          //     _Tag('Transfer Learning'),
+          //     // _Tag('~90% Accuracy'),
+          //   ],
+          // ),
         ],
       ),
     );
   }
 }
 
-class _Tag extends StatelessWidget {
-  final String label;
-  const _Tag(this.label);
+// class _Tag extends StatelessWidget {
+//   final String label;
+//   const _Tag(this.label);
 
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: AppTheme.primaryGreen.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(8),
-        border:
-            Border.all(color: AppTheme.primaryGreen.withValues(alpha: 0.25)),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          color: AppTheme.primaryGreen,
-        ),
-      ),
-    );
-  }
-}
+//   @override
+//   Widget build(BuildContext context) {
+//     return Container(
+//       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+//       decoration: BoxDecoration(
+//         color: AppTheme.primaryGreen.withValues(alpha: 0.1),
+//         borderRadius: BorderRadius.circular(8),
+//         border:
+//             Border.all(color: AppTheme.primaryGreen.withValues(alpha: 0.25)),
+//       ),
+//       child: Text(
+//         label,
+//         style: const TextStyle(
+//           fontSize: 11,
+//           fontWeight: FontWeight.w700,
+//           color: AppTheme.primaryGreen,
+//         ),
+//       ),
+//     );
+//   }
+// }
